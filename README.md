@@ -1,6 +1,6 @@
 # [Android] MAUI soft-input helpers dispose the shared `InputMethodManager`, and `SearchBar.ShowSoftInputAsync` asks a hidden view
 
-`HideSoftInputAsync`, `ShowSoftInputAsync` and every `Entry`/`Editor`/`SearchBar` `Focus()` dispose the `InputMethodManager` that `GetSystemService` returns. That object is shared, so app code holding it gets a dead peer. Separately, `SearchBar.ShowSoftInputAsync` targets the `SearchView`'s hidden `search_badge` and returns `false`, so a focused `SearchBar`'s dismissed keyboard can't be brought back by it.
+`HideSoftInputAsync`, `ShowSoftInputAsync` and `Focus()` (shown on `Entry`; per source also `Editor` and `SearchBar`) dispose the `InputMethodManager` that `GetSystemService` returns. That object is shared, so app code holding it gets a dead peer. Separately, `SearchBar.ShowSoftInputAsync` targets the `SearchView`'s hidden `search_badge` and returns `false`, so a focused `SearchBar`'s dismissed keyboard can't be brought back by it.
 
 The `InputMethodManager` disposal affects .NET MAUI 11.0.10 and every .NET 11 servicing branch (`net11.0`, `inflight/11.0.1xx-sr3`, `candidate/11.0.1xx-sr2`, `release/11.0.1xx-sr2`, `inflight/current`). It is already fixed on `main` (.NET 12): dotnet/maui#40060 (commit `eeda7f80ed7f4c59efac43c1da5cae87c66b7afc`) removed the `using var` and added `InputMethodManagerTests.Android.cs`. The `SearchBar` lookup affects 11.0.10 and `main` (`ViewExtensions.cs` line 854 at `567c5164433396bf6cf5e349f0b724eca6ca3646`). Related: dotnet/maui#40521 (for #40510) fixed the same pattern for `WindowManager`; its discussion says the `InputMethodManager` helpers were left alone because they were not seen failing.
 
@@ -13,7 +13,7 @@ dotnet build SoftInputRepro.csproj -c Release -f net11.0-android
 bash ci/run-app.sh 36 && python3 ci/assert-results.py --api 36 --dir artifacts/api-36
 ```
 
-`run-app.sh` installs the APK, launches it, waits for `DONE` and writes `repro.txt`, `sdk.txt` and `versions.txt` to `artifacts/api-36`. `assert-results.py` checks them.
+`run-app.sh` installs the APK, launches it, waits for `DONE` and writes `repro.txt`, `sdk.txt`, `versions.txt`, `logcat.txt`, `ime-trace.txt`, `ime-dumpsys.txt` and `crash.txt` to `artifacts/api-36`. `assert-results.py` checks them.
 
 ## Observed vs expected
 
@@ -28,7 +28,8 @@ bash ci/run-app.sh 36 && python3 ci/assert-results.py --api 36 --dir artifacts/a
 - .NET SDK 11.0.100 or a later patch (`global.json`, `latestPatch`), `net11.0-android`, Release, `SupportedOSPlatformVersion` 24
 - Microsoft.Maui.Controls 11.0.10 (asserted by `assert-results.py`)
 - Each run records `dotnet --version`, `dotnet workload list`, the resolved Controls version and the emulator's `ro.build.fingerprint` in `artifacts/api-N/versions.txt`, shown in the job summary
-- Emulators: Android API 36 and 28, google_apis, x86_64
+- Runner image ubuntu-24.04 20261129.29.1; workload 11.0.100.1; Microsoft.Android.Sdk.Linux 37.2.31; Microsoft.Maui.Sdk 11.0.0; Microsoft JDK 21.0.12
+- Emulator 37.3.10.0; API 28 and API 36 google_apis x86_64
 
 ## Legs
 
@@ -46,7 +47,7 @@ The fix for the disposal cannot be applied from user code: the `using var` is in
 
 The workflow is green only when every bug row shows the bug and every control and fix row is clean, on both API levels.
 
-CI: (run link added after the first run)
+CI: https://github.com/TheCodeTraveler/maui-android-soft-input-repro/actions/runs/47262869326 (run before the last fix; the next run replaces it)
 
 Upstream issue: (to be filed)
 

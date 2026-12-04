@@ -45,9 +45,8 @@ adb logcat -d -b crash > "$out/crash.txt"
 adb logcat -d -s ImeTracker:I InputMethodManager:W InsetsController:D > "$out/ime-trace.txt"
 adb shell dumpsys input_method > "$out/ime-dumpsys.txt" 2>&1
 {
-    if grep -q libcoreclr "$out/logcat.txt"; then echo "runtime: CoreCLR (libcoreclr in logcat)"; fi
-    if grep -q libmonosgen "$out/logcat.txt"; then echo "runtime: Mono (libmonosgen in logcat)"; fi
-    echo "runtime-host: $(grep -o 'libmonodroid.so\|libcoreclr.so\|libmonosgen-2.0.so' "$out/logcat.txt" | sort -u | tr '\n' ' ')"
+    runtime_libs=$(unzip -l "$apk" | grep -oE 'lib(coreclr|monosgen-2\.0)\.so' | sort -u | tr '\n' ' ')
+    echo "runtime-libs-in-apk: $runtime_libs"
 } >> "$out/versions.txt"
 adb shell am force-stop "$package"
 [ "$done_seen" -eq 1 ]

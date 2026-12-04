@@ -62,11 +62,12 @@ public class ReproPage : ContentPage
 		Report("bug.hide-async.result", hideResult);
 		ReportManagerState("bug.hide-async", hideManager);
 
-		var showManager = GetInputMethodManager(entryView);
-		ReportManagerStateBeforeCall("bug.show-async", showManager);
 		entry.Focus();
 		await WaitForImeAsync(entryView, visible: true);
 		await Task.Delay(500);
+		var showManager = GetInputMethodManager(entryView);
+		ReportManagerStateBeforeCall("bug.show-async", showManager);
+		Report("bug.show-async.isFocusedBefore", entry.IsFocused);
 		var showResult = await entry.ShowSoftInputAsync(CancellationToken.None);
 		Report("bug.show-async.result", showResult);
 		ReportManagerState("bug.show-async", showManager);

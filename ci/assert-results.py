@@ -57,6 +57,8 @@ for case, label in [("hide-async", "HideSoftInputAsync"), ("show-async", "ShowSo
     check("bug", f"{label} disposes the shared manager (handle alive)", f"bug.{case}.managerHandleAlive", "False")
     check("bug", f"{label} disposes the shared manager (IsActive works)", f"bug.{case}.isActiveWorks", "False")
 
+check("bug", "ShowSoftInputAsync: Entry is focused before the call (direct ShowSoftInput path)", "bug.show-async.isFocusedBefore", "True")
+
 check("bug", "SearchBar: first TextView in the SearchView is search_badge", "bug.searchbar.firstTextView", "search_badge")
 check("bug", "SearchBar: that TextView is GONE", "bug.searchbar.firstTextViewVisibility", "Gone")
 check("bug", "SearchBar keyboard is hidden before the case starts (precondition)", "bug.searchbar.imeHiddenAtStart", "True")
