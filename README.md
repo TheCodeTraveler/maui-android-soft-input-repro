@@ -47,9 +47,9 @@ The fix for the disposal cannot be applied from user code: the `using var` is in
 
 The workflow is green only when every bug row shows the bug and every control and fix row is clean, on both API levels.
 
-CI: https://github.com/TheCodeTraveler/maui-android-soft-input-repro/actions/runs/47262869326 (run before the last fix; the next run replaces it)
+CI: https://github.com/TheCodeTraveler/maui-android-soft-input-repro/actions/runs/47264066324
 
-Upstream issue: (to be filed)
+Upstream issue: dotnet/maui#41247
 
 ## Root cause
 
