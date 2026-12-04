@@ -18,6 +18,7 @@ def read(name):
     return path.read_text(errors="replace") if path.exists() else ""
 
 
+folder.mkdir(parents=True, exist_ok=True)
 repro = read("repro.txt")
 values = {key: value.strip() for key, value in re.findall(r"RESULT ([\w.\-]+)=(.*)", repro)}
 checks = []
@@ -33,6 +34,12 @@ checks.append({"kind": "run", "check": "app ran to the end", "key": "completed",
                "observed": f"completed={values.get('completed')}, DONE={' DONE' in repro}", "passed": values.get("completed") == "True" and " DONE" in repro})
 checks.append({"kind": "run", "check": "emulator API level", "key": "sdk", "expected": args.api,
                "observed": f"adb={adb_sdk}, app={values.get('sdk')}", "passed": adb_sdk == args.api and values.get("sdk") == args.api})
+
+versions = read("versions.txt")
+controls = re.search(r"^maui-controls: (\S+)", versions, re.M)
+controls_version = controls.group(1) if controls else None
+checks.append({"kind": "run", "check": "Microsoft.Maui.Controls version", "key": "maui-controls", "expected": "11.0.10",
+               "observed": controls_version or "(missing)", "passed": controls_version is not None and re.match(r"11\.0\.10(\+|$)", controls_version) is not None})
 
 # The IME must be able to show, otherwise "no keyboard" below would prove nothing.
 check("control", "Entry focus shows the keyboard", "control.entry.imeShownByFocus", "True")
@@ -65,6 +72,7 @@ rows = ["| Kind | Check | Expected | Observed | Result |", "| --- | --- | --- | 
 for item in checks:
     rows.append(f"| {item['kind']} | {item['check']} | {item['expected']} | {item['observed']} | {'PASS' if item['passed'] else 'FAIL'} |")
 summary = f"### API {args.api}\n\nbug rows pass when the bug is shown; control and fix rows pass when clean.\n\n" + "\n".join(rows) + "\n"
+summary += "\n### Versions\n\n```\n" + versions.strip() + "\n```\n"
 (folder / "summary.md").write_text(summary)
 print(summary)
 sys.exit(0 if all(item["passed"] for item in checks) else 1)

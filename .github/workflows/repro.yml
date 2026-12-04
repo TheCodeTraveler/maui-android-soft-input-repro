@@ -18,7 +18,6 @@ env:
 
 jobs:
     leg:
-        # One app per API level. Its bug rows (shared InputMethodManager disposed, SearchBar.ShowSoftInputAsync false) must show the bug; its control rows (direct InputMethodManager call, Entry) and fix rows (EditText lookup) must be clean.
         name: api-${{ matrix.api }}
         runs-on: ubuntu-24.04
         timeout-minutes: 60
@@ -44,11 +43,8 @@ jobs:
             -   name: Install .NET Android workload
                 run: dotnet workload install maui-android
 
-            -   name: Restore
-                run: dotnet restore SoftInputRepro.csproj -p:Configuration=Release
-
             -   name: Build the APK
-                run: dotnet publish SoftInputRepro.csproj -c Release -f net11.0-android --no-restore -o bin/Release/net11.0-android/android-x64
+                run: dotnet build SoftInputRepro.csproj -c Release -f net11.0-android
 
             -   name: Setup KVM
                 run: |

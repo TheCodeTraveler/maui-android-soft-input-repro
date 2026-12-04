@@ -1,21 +1,19 @@
 # [Android] MAUI soft-input helpers dispose the shared `InputMethodManager`, and `SearchBar.ShowSoftInputAsync` asks a hidden view
 
-`HideSoftInputAsync`, `ShowSoftInputAsync` and every `Entry`/`Editor`/`SearchBar` `Focus()` dispose the `InputMethodManager` that `GetSystemService` returns. That object is shared, so app code holding it gets a dead peer. Separately, `SearchBar.ShowSoftInputAsync` targets the `SearchView`'s hidden `search_badge` and returns `false`, so a focused `SearchBar`'s dismissed keyboard never comes back.
+`HideSoftInputAsync`, `ShowSoftInputAsync` and every `Entry`/`Editor`/`SearchBar` `Focus()` dispose the `InputMethodManager` that `GetSystemService` returns. That object is shared, so app code holding it gets a dead peer. Separately, `SearchBar.ShowSoftInputAsync` targets the `SearchView`'s hidden `search_badge` and returns `false`, so a focused `SearchBar`'s dismissed keyboard can't be brought back by it.
 
-Affects .NET MAUI 11.0.10 and `main` (`src/Core/src/Platform/Android/ViewExtensions.cs` is identical on the lines below). Related: dotnet/maui#40510 and dotnet/maui#40521 fixed the same pattern for `WindowManager` and left the `InputMethodManager` helpers alone because they "haven't seen them fail".
+The `InputMethodManager` disposal affects .NET MAUI 11.0.10 and every .NET 11 servicing branch (`net11.0`, `inflight/11.0.1xx-sr3`, `candidate/11.0.1xx-sr2`, `release/11.0.1xx-sr2`, `inflight/current`). It is already fixed on `main` (.NET 12): dotnet/maui#40060 (commit `9ee03f8141`) removed the `using var` and added `InputMethodManagerTests.Android.cs`. The `SearchBar` lookup affects 11.0.10 and `main` (`ViewExtensions.cs` line 854 at `567c5164433396bf6cf5e349f0b724eca6ca3646`). Related: dotnet/maui#40521 (for #40510) fixed the same pattern for `WindowManager`; its discussion says the `InputMethodManager` helpers were left alone because they were not seen failing.
 
 ## Reproduce locally
 
+Needs an x86_64 google_apis emulator (API 36 and 28 tested in CI), booted and visible to `adb`.
+
 ```bash
-dotnet publish SoftInputRepro.csproj -c Release -f net11.0-android
-adb install -r bin/Release/net11.0-android/android-x64/com.example.softinputrepro-Signed.apk
-adb shell settings put secure show_ime_with_hard_keyboard 1
-adb logcat -c
-adb shell monkey -p com.example.softinputrepro -c android.intent.category.LAUNCHER 1
-adb logcat -s SoftInputRepro:I
+dotnet build SoftInputRepro.csproj -c Release -f net11.0-android
+bash ci/run-app.sh 36 && python3 ci/assert-results.py --api 36 --dir artifacts/api-36
 ```
 
-Needs an x86_64 google_apis emulator (API 36 and 28 tested in CI). Wait for `DONE`; `ci/assert-results.py --api <n> --dir <folder with repro.txt and sdk.txt>` checks the lines.
+`run-app.sh` installs the APK, launches it, waits for `DONE` and writes `repro.txt`, `sdk.txt` and `versions.txt` to `artifacts/api-36`. `assert-results.py` checks them.
 
 ## Observed vs expected
 
@@ -27,8 +25,9 @@ Needs an x86_64 google_apis emulator (API 36 and 28 tested in CI). Wait for `DON
 
 ## Versions
 
-- .NET SDK 11.0.100 (`global.json`), `net11.0-android`, Release, `SupportedOSPlatformVersion` 24
-- Microsoft.Maui.Controls 11.0.10
+- .NET SDK 11.0.100 or a later patch (`global.json`, `latestPatch`), `net11.0-android`, Release, `SupportedOSPlatformVersion` 24
+- Microsoft.Maui.Controls 11.0.10 (asserted by `assert-results.py`)
+- Each run records `dotnet --version`, `dotnet workload list`, the resolved Controls version and the emulator's `ro.build.fingerprint` in `artifacts/api-N/versions.txt`, shown in the job summary
 - Emulators: Android API 36 and 28, google_apis, x86_64
 
 ## Legs
@@ -60,9 +59,7 @@ MAUI imported these helpers from the Community Toolkit (dotnet/maui#16572). In `
 
 ## Recommended fix
 
-In `ViewExtensions.cs`:
-
-1. Drop `using` on the `InputMethodManager` in `HideSoftInput` and `ShowSoftInput(TextView)`, with a short comment that the peer is shared (as dotnet/maui#40521 did for `WindowManager`).
-2. Use `GetFirstChildOfType<EditText>()` in the `ViewGroup` branch, the lookup `MauiSearchView` and `SearchViewExtensions` already use.
+1. Backport dotnet/maui#40060's `ViewExtensions.cs` change to the .NET 11 branches. It drops `using var` on the `InputMethodManager` in `HideSoftInput` and `ShowSoftInput(TextView)` and gets it with `GetSystemService(...)?.JavaCast<InputMethodManager>()`. Its test, `src/Core/tests/DeviceTests/Platform/InputMethodManagerTests.Android.cs`, comes with it. Add a short comment that the peer is shared (as dotnet/maui#40521 did for `WindowManager`).
+2. In `ViewExtensions.cs` on `main` and the .NET 11 branches, use `GetFirstChildOfType<EditText>()` in the `ViewGroup` branch of `ShowSoftInput(View)`, the lookup `MauiSearchView` and `SearchViewExtensions` already use.
 
 Not covered here: `PostShowSoftInput` also shows the keyboard without checking `IsAttachedToWindow`/`IsFocused`. That effect was only seen on Android 9 and is not part of this repro.

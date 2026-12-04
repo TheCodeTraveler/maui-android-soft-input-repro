@@ -52,7 +52,6 @@ public class ReproPage : ContentPage
 	{
 		var entryView = GetPlatformView(entry);
 
-		// Control: the same InputMethodManager call without MAUI's helper.
 		var controlManager = GetInputMethodManager(entryView);
 		controlManager.HideSoftInputFromWindow(entryView.WindowToken, HideSoftInputFlags.None);
 		ReportManagerState("control.direct-hide", controlManager);

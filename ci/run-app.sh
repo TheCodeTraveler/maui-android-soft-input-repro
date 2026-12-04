@@ -13,10 +13,17 @@ apk=$(find bin/Release -name "*-Signed.apk" | head -1)
 adb logcat -G 16M
 timeout 300 adb install -r "$apk" > "$out/install.txt" 2>&1 || { sleep 10; timeout 300 adb install -r "$apk" > "$out/install.txt" 2>&1; } || { cat "$out/install.txt"; exit 1; }
 
-# The emulator has a hardware keyboard, which hides the soft keyboard unless this is set.
+# The emulator may have a hardware keyboard, which hides the soft keyboard unless this is set.
 adb shell settings put secure show_ime_with_hard_keyboard 1
 echo "adb read-back: show_ime_with_hard_keyboard=$(adb shell settings get secure show_ime_with_hard_keyboard | tr -d '\r')" | tee "$out/ime-setting.txt"
 adb shell getprop ro.build.version.sdk | tr -d '\r' > "$out/sdk.txt"
+{
+    echo "dotnet: $(dotnet --version)"
+    echo "workloads:"
+    dotnet workload list
+    echo "maui-controls: $(python3 -I -c "import json; print(next((k.split('/')[1] for k in json.load(open('obj/project.assets.json'))['libraries'] if k.lower().startswith('microsoft.maui.controls/')), '?'))")"
+    echo "fingerprint: $(adb shell getprop ro.build.fingerprint | tr -d '\r')"
+} > "$out/versions.txt" 2>&1
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 
