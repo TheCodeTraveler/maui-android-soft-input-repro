@@ -57,36 +57,44 @@ public class ReproPage : ContentPage
 		ReportManagerState("control.direct-hide", controlManager);
 
 		var hideManager = GetInputMethodManager(entryView);
+		ReportManagerStateBeforeCall("bug.hide-async", hideManager);
 		var hideResult = await entry.HideSoftInputAsync(CancellationToken.None);
 		Report("bug.hide-async.result", hideResult);
 		ReportManagerState("bug.hide-async", hideManager);
 
+		var showManager = GetInputMethodManager(entryView);
+		ReportManagerStateBeforeCall("bug.show-async", showManager);
 		entry.Focus();
 		await WaitForImeAsync(entryView, visible: true);
-		var showManager = GetInputMethodManager(entryView);
+		await Task.Delay(500);
 		var showResult = await entry.ShowSoftInputAsync(CancellationToken.None);
 		Report("bug.show-async.result", showResult);
 		ReportManagerState("bug.show-async", showManager);
 
+		await HideImeWithoutMauiAsync(entryView);
 		entry.Unfocus();
-		await WaitForImeAsync(entryView, visible: false);
 		var focusManager = GetInputMethodManager(entryView);
+		ReportManagerStateBeforeCall("bug.focus", focusManager);
 		entry.Focus();
 		await Task.Delay(500);
 		ReportManagerState("bug.focus", focusManager);
 
 		entry.Unfocus();
-		await WaitForImeAsync(entryView, visible: false);
+		await HideImeWithoutMauiAsync(entryView);
 	}
 
 	async Task RunEntryCaseAsync()
 	{
 		var entryView = GetPlatformView(entry);
 
+		Report("control.entry.imeHiddenAtStart", await HideImeWithoutMauiAsync(entryView));
+
 		entry.Focus();
 		Report("control.entry.imeShownByFocus", await WaitForImeAsync(entryView, visible: true));
+		await Task.Delay(500);
 
-		await entry.HideSoftInputAsync(CancellationToken.None);
+		var hideResult = await entry.HideSoftInputAsync(CancellationToken.None);
+		Report("control.entry.hide.result", hideResult);
 		Report("control.entry.imeHiddenByHide", await WaitForImeAsync(entryView, visible: false));
 		Report("control.entry.isFocusedAfterHide", entry.IsFocused);
 
@@ -95,7 +103,7 @@ public class ReproPage : ContentPage
 		Report("control.entry.show.imeVisible", await WaitForImeAsync(entryView, visible: true));
 
 		entry.Unfocus();
-		await WaitForImeAsync(entryView, visible: false);
+		await HideImeWithoutMauiAsync(entryView);
 	}
 
 	async Task RunSearchBarCaseAsync()
@@ -107,16 +115,20 @@ public class ReproPage : ContentPage
 		Report("bug.searchbar.firstTextViewVisibility", firstTextView?.Visibility.ToString() ?? "none");
 		Report("fix.searchbar.firstEditText", DescribeView(FindFirst<AEditText>(searchView)));
 
+		Report("bug.searchbar.imeHiddenAtStart", await HideImeWithoutMauiAsync(searchView));
+
 		searchBar.Focus();
 		Report("bug.searchbar.imeShownByFocus", await WaitForImeAsync(searchView, visible: true));
+		await Task.Delay(500);
 
-		await searchBar.HideSoftInputAsync(CancellationToken.None);
+		var hideResult = await searchBar.HideSoftInputAsync(CancellationToken.None);
+		Report("bug.searchbar.hide.result", hideResult);
 		Report("bug.searchbar.imeHiddenByHide", await WaitForImeAsync(searchView, visible: false));
 		Report("bug.searchbar.isFocusedAfterHide", searchBar.IsFocused);
 
 		var showResult = await searchBar.ShowSoftInputAsync(CancellationToken.None);
 		Report("bug.searchbar.show.result", showResult);
-		Report("bug.searchbar.show.imeVisible", await WaitForImeAsync(searchView, visible: true, TimeSpan.FromSeconds(2)));
+		Report("bug.searchbar.show.imeVisible", await WaitForImeAsync(searchView, visible: true));
 
 		var editText = FindFirst<AEditText>(searchView) ?? throw new InvalidOperationException("SearchView has no EditText.");
 		var fixResult = GetInputMethodManager(searchView).ShowSoftInput(editText, 0);
@@ -124,6 +136,7 @@ public class ReproPage : ContentPage
 		Report("fix.searchbar.show.imeVisible", await WaitForImeAsync(searchView, visible: true));
 
 		searchBar.Unfocus();
+		await HideImeWithoutMauiAsync(searchView);
 	}
 
 	AView GetPlatformView(VisualElement element) =>
@@ -132,9 +145,11 @@ public class ReproPage : ContentPage
 	static InputMethodManager GetInputMethodManager(AView view) =>
 		view.Context?.GetSystemService(Context.InputMethodService) as InputMethodManager ?? throw new InvalidOperationException("No InputMethodManager.");
 
-	void ReportManagerState(string prefix, InputMethodManager manager)
+	void ReportManagerStateBeforeCall(string prefix, InputMethodManager manager) => ReportManagerState(prefix, manager, "Before");
+
+	void ReportManagerState(string prefix, InputMethodManager manager, string suffix = "")
 	{
-		Report($"{prefix}.managerHandleAlive", manager.Handle != IntPtr.Zero);
+		Report($"{prefix}.managerHandleAlive{suffix}", manager.Handle != IntPtr.Zero);
 
 		var isActiveWorks = true;
 		try
@@ -144,14 +159,22 @@ public class ReproPage : ContentPage
 		catch (Exception exception)
 		{
 			isActiveWorks = false;
-			Report($"{prefix}.isActiveException", exception.GetType().Name);
+			Report($"{prefix}.isActiveException{suffix}", exception.GetType().Name);
 		}
 
-		Report($"{prefix}.isActiveWorks", isActiveWorks);
+		Report($"{prefix}.isActiveWorks{suffix}", isActiveWorks);
+	}
+
+	// MAUI's Unfocus() only clears focus and never hides the keyboard, so cases must hide it themselves, without MAUI.
+	static async Task<bool> HideImeWithoutMauiAsync(AView view)
+	{
+		GetInputMethodManager(view).HideSoftInputFromWindow(view.RootView?.WindowToken, HideSoftInputFlags.None);
+		return await WaitForImeAsync(view, visible: false);
 	}
 
 	static async Task<bool> WaitForImeAsync(AView view, bool visible, TimeSpan? timeout = null)
 	{
+		await Task.Delay(100);
 		var deadline = DateTime.UtcNow + (timeout ?? imeTimeout);
 		while (DateTime.UtcNow < deadline)
 		{

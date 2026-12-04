@@ -42,6 +42,7 @@ checks.append({"kind": "run", "check": "Microsoft.Maui.Controls version", "key":
                "observed": controls_version or "(missing)", "passed": controls_version is not None and re.match(r"11\.0\.10(\+|$)", controls_version) is not None})
 
 # The IME must be able to show, otherwise "no keyboard" below would prove nothing.
+check("control", "Entry keyboard is hidden before the case starts", "control.entry.imeHiddenAtStart", "True")
 check("control", "Entry focus shows the keyboard", "control.entry.imeShownByFocus", "True")
 check("control", "Entry.HideSoftInputAsync hides it", "control.entry.imeHiddenByHide", "True")
 check("control", "Entry stays focused after the hide", "control.entry.isFocusedAfterHide", "True")
@@ -51,11 +52,14 @@ check("control", "direct InputMethodManager call keeps the shared manager alive 
 check("control", "direct InputMethodManager call keeps the shared manager usable (IsActive)", "control.direct-hide.isActiveWorks", "True")
 
 for case, label in [("hide-async", "HideSoftInputAsync"), ("show-async", "ShowSoftInputAsync"), ("focus", "Entry.Focus()")]:
+    check("bug", f"{label}: shared manager is alive before the call (handle)", f"bug.{case}.managerHandleAliveBefore", "True")
+    check("bug", f"{label}: shared manager is usable before the call (IsActive)", f"bug.{case}.isActiveWorksBefore", "True")
     check("bug", f"{label} disposes the shared manager (handle alive)", f"bug.{case}.managerHandleAlive", "False")
     check("bug", f"{label} disposes the shared manager (IsActive works)", f"bug.{case}.isActiveWorks", "False")
 
 check("bug", "SearchBar: first TextView in the SearchView is search_badge", "bug.searchbar.firstTextView", "search_badge")
 check("bug", "SearchBar: that TextView is GONE", "bug.searchbar.firstTextViewVisibility", "Gone")
+check("bug", "SearchBar keyboard is hidden before the case starts (precondition)", "bug.searchbar.imeHiddenAtStart", "True")
 check("bug", "SearchBar focus shows the keyboard (precondition)", "bug.searchbar.imeShownByFocus", "True")
 check("bug", "SearchBar.HideSoftInputAsync hides it (precondition)", "bug.searchbar.imeHiddenByHide", "True")
 check("bug", "SearchBar is still focused (precondition)", "bug.searchbar.isFocusedAfterHide", "True")

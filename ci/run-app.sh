@@ -42,5 +42,12 @@ echo "done_seen=$done_seen after ${waited}s"
 adb logcat -d > "$out/logcat.txt"
 adb logcat -d -s SoftInputRepro:I > "$out/repro.txt"
 adb logcat -d -b crash > "$out/crash.txt"
+adb logcat -d -s ImeTracker:I InputMethodManager:W InsetsController:D > "$out/ime-trace.txt"
+adb shell dumpsys input_method > "$out/ime-dumpsys.txt" 2>&1
+{
+    if grep -q libcoreclr "$out/logcat.txt"; then echo "runtime: CoreCLR (libcoreclr in logcat)"; fi
+    if grep -q libmonosgen "$out/logcat.txt"; then echo "runtime: Mono (libmonosgen in logcat)"; fi
+    echo "runtime-host: $(grep -o 'libmonodroid.so\|libcoreclr.so\|libmonosgen-2.0.so' "$out/logcat.txt" | sort -u | tr '\n' ' ')"
+} >> "$out/versions.txt"
 adb shell am force-stop "$package"
 [ "$done_seen" -eq 1 ]
